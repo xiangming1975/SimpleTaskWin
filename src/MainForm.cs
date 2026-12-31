@@ -702,29 +702,49 @@ public class MainForm : Form
             g.DrawLine(pen, 8, Height - 1, Width - 8, Height - 1);
         }
 
-        /// <summary>Pushpin glyph from Segoe MDL2 Assets (E719, the 📌 diagonal pin as a
-        /// monochrome font glyph); falls back to the vector pin when the font is missing.</summary>
+        static Bitmap? _pinTemplate;
+
+        /// <summary>White pin PNG (MDL2 E718, rendered at build time) tinted per state.
+        /// Pre-rendered so we never depend on the user's font fallback tables.</summary>
         void DrawPin(Graphics gc)
         {
-            var col = TopMost ? Theme.TextAlpha(Theme.Accent) : Theme.TextAlpha(Theme.TextDim);
-            Font? f = null;
-            try { f = new Font("Segoe MDL2 Assets", 9f, FontStyle.Regular, GraphicsUnit.Point); } catch { }
-            if (f != null)
+            try
             {
-                using var b = new SolidBrush(col);
-                using var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-                gc.DrawString("\uE719", f, b, new RectangleF(-2, -2, 20, 20), sf);
-                f.Dispose();
+                _pinTemplate ??= LoadPinTemplate();
+                if (_pinTemplate != null)
+                {
+                    var col = TopMost ? Theme.Accent : Theme.TextDim;
+                    using var attrs = new System.Drawing.Imaging.ImageAttributes();
+                    var m = new System.Drawing.Imaging.ColorMatrix
+                    {
+                        Matrix00 = col.R / 255f,
+                        Matrix11 = col.G / 255f,
+                        Matrix22 = col.B / 255f,
+                        Matrix33 = col.A / 255f,
+                    };
+                    attrs.SetColorMatrix(m);
+                    // glyph is centered in the 96px template with padding; scale into the 20px button
+                    var dst = new Rectangle(0, 0, 16, 16);
+                    gc.DrawImage(_pinTemplate, dst, 8, 8, 80, 80, GraphicsUnit.Pixel, attrs);
+                    return;
+                }
             }
-            else
-            {
-                using var p = new Pen(col, 1.4f);
-                gc.DrawLine(p, 4, 4, 12, 4);
-                gc.DrawLine(p, 5, 4, 8, 8);
-                gc.DrawLine(p, 11, 4, 8, 8);
-                gc.DrawLine(p, 8, 8, 8, 13);
-                if (TopMost) using (var b = new SolidBrush(col)) gc.FillRectangle(b, 4, 3, 9, 3);
-            }
+            catch { }
+            // vector fallback
+            var pc = TopMost ? Theme.TextAlpha(Theme.Accent) : Theme.TextAlpha(Theme.TextDim);
+            using var p = new Pen(pc, 1.4f);
+            gc.DrawLine(p, 4, 4, 12, 4);
+            gc.DrawLine(p, 5, 4, 8, 8);
+            gc.DrawLine(p, 11, 4, 8, 8);
+            gc.DrawLine(p, 8, 8, 8, 13);
+            if (TopMost) using (var b = new SolidBrush(pc)) gc.FillRectangle(b, 4, 3, 9, 3);
+        }
+
+        static Bitmap? LoadPinTemplate()
+        {
+            var asm = typeof(HeaderBar).Assembly;
+            using var s = asm.GetManifestResourceStream("SimpleTaskWin.icons.pin-e718.png");
+            return s == null ? null : new Bitmap(s);
         }
 
         void DrawButton(Graphics g, Rectangle r, bool hover, Action<Graphics> draw)

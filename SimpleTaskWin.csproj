@@ -8,7 +8,7 @@
     <Nullable>enable</Nullable>
     <RootNamespace>SimpleTaskWin</RootNamespace>
     <AssemblyName>SimpleTaskWin</AssemblyName>
-    <Version>1.0.8</Version>
+    <Version>1.0.9</Version>
     <Product>SimpleTaskWin</Product>
     <Description>Floating glass todo.txt widget for Windows, feature-compatible with Simpletask.</Description>
     <!-- Keep only English resources to stay small -->
@@ -18,6 +18,14 @@
 
   <ItemGroup>
     <EmbeddedResource Include="app.ico" />
+    <EmbeddedResource Include="icons\pin-e718.png" />
+  </ItemGroup>
+
+  <!-- tools/ holds helper projects; never compile them into the app -->
+  <ItemGroup>
+    <Compile Remove="tools\**" />
+    <EmbeddedResource Remove="tools\**" />
+    <None Remove="tools\**" />
   </ItemGroup>
 
 </Project>
