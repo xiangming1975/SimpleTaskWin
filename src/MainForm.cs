@@ -49,11 +49,12 @@ public class MainForm : Form
         TopMost = _cfg.TopMost;
         Opacity = _cfg.Opacity;
 
-        _headerBar = new HeaderBar(_store) { Dock = DockStyle.Top, Height = ScaleH(62) };
+        _headerBar = new HeaderBar(_store) { Dock = DockStyle.Top, Height = ScaleH(62), TopMost = _cfg.TopMost };
         _headerBar.DragRequested += HeaderMouseDown;
         _headerBar.CloseClicked += (_, _) => { _allowClose = true; Close(); };
         _headerBar.MinClicked += (_, _) => Hide();          // close button = hide to tray
         _headerBar.SearchClicked += (_, _) => ToggleSearch();
+        _headerBar.PinClicked += (_, _) => ToggleTopMost();
 
         _list = new VScrollPanel(_store) { Dock = DockStyle.Fill };
         _list.TaskActivated = t => EditTask(t);
@@ -124,6 +125,17 @@ public class MainForm : Form
         _txtSearch.Visible = !_txtSearch.Visible;
         if (_txtSearch.Visible) { _txtSearch.Focus(); }
         else { _cfg.Filters.Search = ""; _txtSearch.Clear(); RefreshList(); _list.Focus(); }
+    }
+
+    void ToggleTopMost()
+    {
+        _cfg.TopMost = !_cfg.TopMost;
+        TopMost = _cfg.TopMost;
+        _headerBar.TopMost = _cfg.TopMost;
+        _headerBar.Invalidate();
+        SaveUiSoon();
+        // re-assert after modal dialogs and focus churn, Windows sometimes drops the style
+        if (_cfg.TopMost) BeginInvoke(new Action(() => TopMost = true));
     }
 
     void HeaderMouseDown(object? s, MouseEventArgs e)
@@ -395,9 +407,7 @@ public class MainForm : Form
                 ShowSettings();
                 return true;
             case Keys.Control | Keys.Shift | Keys.T:
-                _cfg.TopMost = !_cfg.TopMost;
-                TopMost = _cfg.TopMost;
-                SaveUiSoon();
+                ToggleTopMost();
                 return true;
             case Keys.Control | Keys.Alt | Keys.G:
                 ToggleClickThrough();
@@ -442,6 +452,8 @@ public class MainForm : Form
             ApplyFont();
             ApplyEffect();
             TopMost = _cfg.TopMost;
+            _headerBar.TopMost = _cfg.TopMost;
+            _headerBar.Invalidate();
             Opacity = _cfg.Opacity;
             _list.RefreshItems();
             _cfg.Save();
@@ -514,12 +526,14 @@ public class MainForm : Form
         public string FileName = "SimpleTaskWin";
         public string StatusText = "";
         public string ZoomBadge = "";
-        Rectangle _btnClose, _btnMin, _btnSearch;
-        int _hoverBtn; // 0 none, 1 close, 2 min, 3 search
+        public bool TopMost = true;
+        Rectangle _btnClose, _btnMin, _btnPin, _btnSearch;
+        int _hoverBtn; // 0 none, 1 close, 2 min, 3 search, 4 pin
 
         public event EventHandler? CloseClicked;
         public event EventHandler? MinClicked;
         public event EventHandler? SearchClicked;
+        public event EventHandler? PinClicked;
         public event Action<object?, MouseEventArgs>? DragRequested;
 
         public HeaderBar(TodoStore store)
@@ -537,6 +551,7 @@ public class MainForm : Form
             {
                 if (_btnClose.Contains(e.Location)) CloseClicked?.Invoke(this, e);
                 else if (_btnMin.Contains(e.Location)) MinClicked?.Invoke(this, e);
+                else if (_btnPin.Contains(e.Location)) PinClicked?.Invoke(this, e);
                 else if (_btnSearch.Contains(e.Location)) SearchClicked?.Invoke(this, e);
             };
         }
@@ -546,6 +561,7 @@ public class MainForm : Form
             int prev = _hoverBtn;
             _hoverBtn = _btnClose.Contains(e.Location) ? 1
                       : _btnMin.Contains(e.Location) ? 2
+                      : _btnPin.Contains(e.Location) ? 4
                       : _btnSearch.Contains(e.Location) ? 3 : 0;
             Cursor = _hoverBtn == 0 ? Cursors.SizeAll : Cursors.Hand;
             if (prev != _hoverBtn) Invalidate();
@@ -557,7 +573,8 @@ public class MainForm : Form
             int d = 16, pad = 8;
             _btnClose = new Rectangle(Width - d - pad, 5, d, d);
             _btnMin = new Rectangle(_btnClose.X - d - 4, 5, d, d);
-            _btnSearch = new Rectangle(_btnMin.X - d - 4, 5, d, d);
+            _btnPin = new Rectangle(_btnMin.X - d - 4, 5, d, d);
+            _btnSearch = new Rectangle(_btnPin.X - d - 4, 5, d, d);
         }
 
         protected override void OnPaintBackground(PaintEventArgs e) { /* keep alpha */ }
@@ -602,6 +619,24 @@ public class MainForm : Form
             {
                 using var p = new Pen(Theme.TextAlpha(Theme.Text), 1.5f);
                 gc.DrawLine(p, 4, 8, 11, 8);
+            });
+            DrawButton(g, _btnPin, _hoverBtn == 4, gc =>
+            {
+                // pushpin: filled accent head when pinned, gray outline when not
+                var head = new Rectangle(5, 2, 7, 7);
+                if (TopMost)
+                {
+                    using var b = new SolidBrush(Theme.TextAlpha(Theme.Accent));
+                    gc.FillEllipse(b, head);
+                    using var p = new Pen(Theme.TextAlpha(Theme.Accent), 1.5f);
+                    gc.DrawLine(p, 7, 9, 4, 13);   // needle
+                }
+                else
+                {
+                    using var p = new Pen(Theme.TextAlpha(Theme.TextDim), 1.4f);
+                    gc.DrawEllipse(p, head);
+                    gc.DrawLine(p, 7, 9, 4, 13);
+                }
             });
             DrawButton(g, _btnSearch, _hoverBtn == 3, gc =>
             {
