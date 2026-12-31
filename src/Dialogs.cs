@@ -163,7 +163,7 @@ public class SettingsDialog : GlassForm
         Text = "Settings";
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MinimizeBox = MaximizeBox = false;
-        ClientSize = new Size(380, 552);
+        ClientSize = new Size(420, 700);
         StartPosition = FormStartPosition.CenterParent;
         var cfg = Config.I;
 
@@ -247,13 +247,22 @@ public class SettingsDialog : GlassForm
         Check("Append new tasks at end", cfg.AppendAtEnd, v => cfg.AppendAtEnd = v);
         Check("Add created date to new tasks", cfg.AddCreatedDate, v => cfg.AddCreatedDate = v);
         Check("Add hidden uuid to new tasks", cfg.AddUuid, v => cfg.AddUuid = v);
+        Check("Keep priority on completed tasks", cfg.KeepPriorityOnComplete, v => cfg.KeepPriorityOnComplete = v);
+        Check("Color due dates", cfg.ColorDueDates, v => cfg.ColorDueDates = v);
+        Check("Show dates on a separate line", cfg.SeparateDateLine, v => cfg.SeparateDateLine = v);
+        Check("Uppercase list headers", cfg.UppercaseHeaders, v => cfg.UppercaseHeaders = v);
 
-        Controls.Add(Head("File"));
+        Controls.Add(Head("Saving & File"));
+        var saveChoices = new[] { 500, 1000, 2000, 3000, 5000 };
+        int saveIdx = Array.IndexOf(saveChoices, cfg.SaveDelayMs);
+        if (saveIdx < 0) saveIdx = 0;
+        Combo("Save delay", new[] { "0.5 s", "1 s", "2 s", "3 s", "5 s" }, saveIdx,
+            i => cfg.SaveDelayMs = saveChoices[i]); y += 30;
         var lblFile = new Label
         {
             Text = cfg.TodoPath ?? "(not set)",
             Location = new Point(14, y), AutoSize = false,
-            Size = new Size(340, 30),
+            Size = new Size(390, 30),
             ForeColor = Theme.TextDim,
             Font = Theme.UiFont(8.5f)
         };
@@ -277,73 +286,5 @@ public class SettingsDialog : GlassForm
         Controls.Add(cancel);
         AcceptButton = ok;
         CancelButton = cancel;
-    }
-}
-
-/// <summary>Compact bottom-right quick add window (also used from tray).</summary>
-public class TrayWindow : GlassForm
-{
-    readonly TodoStore _store;
-    readonly TextBox _txt;
-    readonly Label _hint;
-
-    public TrayWindow(TodoStore store, string prefill)
-    {
-        _store = store;
-        FormBorderStyle = FormBorderStyle.None;
-        ShowInTaskbar = false;
-        ClientSize = new Size(360, 84);
-        StartPosition = FormStartPosition.Manual;
-
-        _txt = new TextBox
-        {
-            BorderStyle = BorderStyle.None,
-            Font = Theme.UiFont(11f),
-            Dock = DockStyle.Fill,
-            Text = prefill
-        };
-        _hint = new Label
-        {
-            Dock = DockStyle.Bottom, Height = 24,
-            Text = "Enter = add · Esc = close · (A) @ctx +proj due:2026-01-01 rec:1w",
-            ForeColor = Theme.TextDim, Font = Theme.UiFont(8.25f),
-            TextAlign = ContentAlignment.MiddleCenter
-        };
-        var topPad = new Panel { Dock = DockStyle.Top, Height = 8 };
-
-        // Enter also works via UIA/automation Invoke (keyboard focus independent)
-        var okBtn = new Button { Text = "", Size = new Size(0, 0), Location = new Point(-100, -100) };
-        okBtn.Click += (_, _) => SubmitAndClose();
-        AcceptButton = okBtn;
-        Controls.Add(okBtn);
-
-        Controls.Add(_txt);
-        Controls.Add(_hint);
-        Controls.Add(topPad);
-
-        _txt.KeyDown += (_, e) =>
-        {
-            if (e.KeyCode == Keys.Enter) { SubmitAndClose(); e.Handled = true; e.SuppressKeyPress = true; }
-            else if (e.KeyCode == Keys.Escape) Close();
-        };
-        Shown += (_, _) => _txt.Focus();
-        Native.RoundCorners(Handle);
-    }
-
-    void SubmitAndClose()
-    {
-        var text = _txt.Text;
-        foreach (var raw in text.Split('\n'))
-        {
-            var line = raw.Trim();
-            if (line.Length > 0) _store.AddTasks(new[] { line });
-        }
-        Close();
-    }
-
-    protected override void OnHandleCreated(EventArgs e)
-    {
-        base.OnHandleCreated(e);
-        Native.SetAccent(Handle, Native.ACCENT_ENABLE_ACRYLICBLURBEHIND, Theme.GlassTint);
     }
 }

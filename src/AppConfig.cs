@@ -47,6 +47,12 @@ public class AppConfig
     public bool AppendAtEnd { get; set; } = false;      // new/recurring tasks at end
     public bool AddCreatedDate { get; set; } = true;    // stamp created date on new tasks
     public bool AddUuid { get; set; } = false;          // stamp uuid: on new tasks (hidden in list)
+    // Ported from SimpleTask Slim settings
+    public bool KeepPriorityOnComplete { get; set; } = true;
+    public bool ColorDueDates { get; set; } = true;
+    public bool SeparateDateLine { get; set; } = true;
+    public bool UppercaseHeaders { get; set; } = true;
+    public int SaveDelayMs { get; set; } = 500;
     public string LastDir { get; set; } = "";
     public List<string> RecentFiles { get; set; } = new();
     public FilterState Filters { get; set; } = new();

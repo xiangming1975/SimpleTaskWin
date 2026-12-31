@@ -4,7 +4,7 @@ namespace SimpleTaskWin;
 
 /// <summary>
 /// Base dialog. Opaque rounded surface (child controls stay crisp); glass blur is
-/// reserved for the main widget and TrayWindow which are fully GDI+ painted.
+/// reserved for the main widget which is fully GDI+ painted.
 /// </summary>
 public class GlassForm : Form
 {

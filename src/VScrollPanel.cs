@@ -63,17 +63,25 @@ public class VScrollPanel : Panel
                     SortMode.Priority => t.Priority == "" ? "no priority" : $"priority {t.Priority}",
                     _ => t.Due ?? "no due date"
                 };
+                if (Config.I.UppercaseHeaders) h = h.ToUpperInvariant();
                 if (h != lastHeader) { _rows.Add(new Row { Header = true, Text = h }); lastHeader = h; }
             }
             _rows.Add(MakeTaskRow(t));
         }
         if (Config.I.ShowCompleted && _store.DoneItems.Count > 0)
         {
-            _rows.Add(new Row { Header = true, Text = $"completed — done.txt ({_store.DoneItems.Count})" });
+            string doneHeader = $"completed — done.txt ({_store.DoneItems.Count})";
+            if (Config.I.UppercaseHeaders) doneHeader = doneHeader.ToUpperInvariant();
+            _rows.Add(new Row { Header = true, Text = doneHeader });
             int shown = 0;
             foreach (var d in _store.DoneItems)
             {
-                if (shown++ >= 300) { _rows.Add(new Row { Header = true, Text = "… more in done.txt" }); break; }
+                if (shown++ >= 300)
+                {
+                    string more = "… more in done.txt";
+                    _rows.Add(new Row { Header = true, Text = Config.I.UppercaseHeaders ? more.ToUpperInvariant() : more });
+                    break;
+                }
                 _rows.Add(MakeTaskRow(d, done: true));
             }
         }
@@ -88,10 +96,29 @@ public class VScrollPanel : Panel
         int textX = Pad + 20 + (t.Priority != "" && !t.IsCompleted ? 18 : 0);
         int maxW = Math.Max(60, ClientSize.Width - textX - 18);
         // uuid: tokens are stored but never shown
-        row.Lines = WrapTokens(TodoTask.StripUuid(t.Body), maxW);
-        if (row.Lines.Count == 0) row.Lines.Add(new[] { " " });
+        var tokens = TodoTask.StripUuid(t.Body)
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
+        var lines = new List<string[]>();
+        if (Config.I.SeparateDateLine)
+        {
+            // SimpleTask Slim extended task view: due/threshold dates on their own line
+            var dates = tokens.Where(IsDateToken).ToList();
+            var rest = tokens.Where(x => !IsDateToken(x)).ToList();
+            if (rest.Count > 0) lines.AddRange(WrapTokenList(rest, maxW));
+            if (dates.Count > 0) lines.AddRange(WrapTokenList(dates, maxW));
+        }
+        else
+        {
+            lines.AddRange(WrapTokenList(tokens, maxW));
+        }
+        if (lines.Count == 0) lines.Add(new[] { " " });
+        row.Lines = lines;
         return row;
     }
+
+    static bool IsDateToken(string tok) =>
+        tok.StartsWith("due:", StringComparison.OrdinalIgnoreCase) ||
+        tok.StartsWith("t:", StringComparison.OrdinalIgnoreCase);
 
     void LayoutRows()
     {
@@ -111,15 +138,20 @@ public class VScrollPanel : Panel
 
     // ---------- text layout ----------
 
-    List<string[]> WrapTokens(string text, int maxW)
+    List<string[]> WrapTokens(string text, int maxW) =>
+        WrapTokenList(text.Split(' ', StringSplitOptions.RemoveEmptyEntries), maxW);
+
+    List<string[]> WrapTokenList(IEnumerable<string> tokens, int maxW)
     {
         var result = new List<string[]>();
-        if (maxW < 40) { result.Add(text.Split(' ')); return result; }
+        var tokenList = tokens as IList<string> ?? tokens.ToList();
+        if (tokenList.Count == 0) return result;
+        if (maxW < 40) { result.Add(tokenList.ToArray()); return result; }
         using var g = CreateGraphics();
         float spaceW = g.MeasureString(" ", Font, PointF.Empty, Sf).Width;
         var cur = new List<string>();
         float curW = 0;
-        foreach (var tok in text.Split(' '))
+        foreach (var tok in tokenList)
         {
             if (tok.Length == 0) continue;
             float w = g.MeasureString(tok, Font, PointF.Empty, Sf).Width;
@@ -131,7 +163,7 @@ public class VScrollPanel : Panel
             cur.Add(tok);
             curW += (cur.Count > 1 ? spaceW : 0) + w;
         }
-        result.Add(cur.Count > 0 ? cur.ToArray() : new[] { " " });
+        if (cur.Count > 0) result.Add(cur.ToArray());
         return result;
     }
 
@@ -431,6 +463,7 @@ public class VScrollPanel : Panel
         if (tok.Contains("://")) return Theme.Accent;
         if (tok.StartsWith("due:", StringComparison.OrdinalIgnoreCase))
         {
+            if (!Config.I.ColorDueDates) return Theme.TextDim;
             var d = tok[4..];
             var today = TodoTask.TodayStr;
             if (TodoTask.TryParse(d, out _))

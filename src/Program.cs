@@ -98,6 +98,8 @@ static class Program
         Check(TodoTask.WithPriority("task x", "C") == "(C) task x", "set priority");
         Check(TodoTask.WithPriority("(A) task", "D") == "(D) task", "replace priority");
         Check(TodoTask.WithPriority("(A) task", "") == "task", "strip priority");
+        Check(TodoTask.WithPriority("x 2025-02-05 (A) 2025-01-02 task", "") == "x 2025-02-05 2025-01-02 task",
+            "strip priority from completed");
 
         // due upsert
         Check(TodoTask.WithDue("task due:2025-01-01 x", "2025-02-02") == "task due:2025-02-02 x", "replace due");

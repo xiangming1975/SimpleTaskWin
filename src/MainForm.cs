@@ -14,6 +14,11 @@ public class MainForm : Form
     readonly HeaderBar _headerBar;
     readonly TextBox _txtSearch;
     readonly VScrollPanel _list;
+    readonly Panel _bottomHost;
+    readonly Panel _inlineHost;
+    readonly Panel _inlineEditWrap;
+    readonly TextBox _inlineText;
+    readonly Label _inlineHint;
     readonly RoundedBox _addBox;
     NotifyIcon _tray = null!;
     readonly System.Windows.Forms.Timer _saveUiTimer;
@@ -70,10 +75,58 @@ public class MainForm : Form
         Controls.Add(_headerBar);
 
         BuildTaskMenu();
-        _addBox = new RoundedBox("＋  add task…", () => ShowQuickAdd(""));
-        _addBox.Dock = DockStyle.Bottom;
-        _addBox.Height = ScaleH(32);
-        Controls.Add(_addBox);
+        // Bottom host: add bar on top, inline add input appears directly below it.
+        _bottomHost = new Panel { Dock = DockStyle.Bottom, Height = ScaleH(32), BackColor = Color.Transparent };
+        _inlineHost = new Panel { Dock = DockStyle.Fill, Visible = false, BackColor = Color.Transparent };
+        _inlineEditWrap = new Panel { BackColor = Theme.BoxBg };
+        _inlineText = new TextBox
+        {
+            BorderStyle = BorderStyle.None,
+            Multiline = true,
+            AcceptsReturn = false,
+            WordWrap = true,
+            AutoSize = false,
+            BackColor = Theme.BoxBg,
+            ForeColor = Theme.Text,
+            Font = Theme.UiFont(_cfg.FontPt + 1f),
+            Dock = DockStyle.Fill
+        };
+        _inlineHint = new Label
+        {
+            AutoSize = false,
+            ForeColor = Theme.TextDim,
+            Font = Theme.UiFont(_cfg.FontPt - 1.75f),
+            Text = "Enter = add · Esc = close · (A) @ctx +proj due:2026-01-01 rec:1w",
+            TextAlign = ContentAlignment.MiddleLeft,
+            BackColor = Color.Transparent
+        };
+        _inlineEditWrap.Controls.Add(_inlineText);
+        _inlineHost.Controls.Add(_inlineEditWrap);
+        _inlineHost.Controls.Add(_inlineHint);
+        _inlineHost.Resize += (_, _) => LayoutInline();
+        _inlineText.KeyDown += (_, e) =>
+        {
+            if (e.KeyCode == Keys.Enter)
+            {
+                SubmitInlineAdd();
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+            }
+            else if (e.KeyCode == Keys.Escape)
+            {
+                CloseInlineAdd(clear: true);
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+            }
+        };
+        _addBox = new RoundedBox("＋  add task…", () => ShowInlineAdd(""))
+        {
+            Dock = DockStyle.Top,
+            Height = ScaleH(32)
+        };
+        _bottomHost.Controls.Add(_inlineHost);
+        _bottomHost.Controls.Add(_addBox);
+        Controls.Add(_bottomHost);
 
         // hidden search box; Ctrl+F toggles it over the header's right side
         _txtSearch = new TextBox
@@ -117,6 +170,19 @@ public class MainForm : Form
     }
 
     int ScaleH(int v) => (int)(v * (_cfg.FontPt / 10f));
+    int InlineHeight => ScaleH(58);
+
+    void LayoutInline()
+    {
+        int w = _inlineHost.ClientSize.Width;
+        if (w <= 0) return;
+        int pad = 8;
+        int editH = ScaleH(30);
+        int hintH = ScaleH(18);
+        _inlineEditWrap.SetBounds(pad, 4, Math.Max(40, w - pad * 2), editH);
+        _inlineHint.SetBounds(pad + 2, _inlineEditWrap.Bottom + 1,
+            Math.Max(40, w - pad * 2 - 4), hintH);
+    }
 
     void LayoutSearch()
     {
@@ -409,15 +475,49 @@ public class MainForm : Form
         try { Clipboard.SetText(s); } catch { }
     }
 
-    // ---------- quick add ----------
+    // ---------- quick add (inline, inside the floating window) ----------
 
-    void ShowQuickAdd(string prefill)
+    void ShowInlineAdd(string prefill)
     {
-        using var w = new TrayWindow(_store, prefill) { StartPosition = FormStartPosition.Manual };
-        var wa = Screen.FromPoint(Cursor.Position).WorkingArea;
-        w.Location = new Point(wa.Right - w.Width - 24, wa.Bottom - w.Height - 24);
-        w.ShowDialog(this);
+        if (!Visible) ShowFromTray();
+        if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+        if (!string.IsNullOrEmpty(prefill)) _inlineText.Text = prefill;
+        if (!_inlineHost.Visible)
+        {
+            _inlineHost.Visible = true;
+            _bottomHost.Height = _addBox.Height + InlineHeight;
+            LayoutInline();
+        }
+        Activate();
+        _inlineText.Focus();
+        _inlineText.SelectionStart = _inlineText.TextLength;
+        _inlineText.ScrollToCaret();
     }
+
+    void CloseInlineAdd(bool clear)
+    {
+        if (_inlineHost.Visible)
+        {
+            _inlineHost.Visible = false;
+            _bottomHost.Height = _addBox.Height;
+            if (clear) _inlineText.Clear();
+        }
+        _list.Focus();
+    }
+
+    void SubmitInlineAdd()
+    {
+        var lines = _inlineText.Text
+            .Split('\n')
+            .Select(l => l.Trim())
+            .Where(l => l.Length > 0)
+            .ToList();
+        _inlineText.Clear();
+        CloseInlineAdd(clear: false);
+        if (lines.Count > 0) _store.AddTasks(lines);
+    }
+
+    void ShowQuickAdd(string prefill) => ShowInlineAdd(prefill);
 
     void ShowFromTray()
     {
@@ -477,6 +577,10 @@ public class MainForm : Form
         _list.Font = Font;
         _headerBar.Height = ScaleH(62);
         _addBox.Height = ScaleH(32);
+        _inlineText.Font = Theme.UiFont(_cfg.FontPt + 1f);
+        _inlineHint.Font = Theme.UiFont(_cfg.FontPt - 1.75f);
+        _bottomHost.Height = _addBox.Height + (_inlineHost.Visible ? InlineHeight : 0);
+        LayoutInline();
         _txtSearch.Font = Theme.UiFont(_cfg.FontPt - 1f);
         LayoutSearch();
         _list.RefreshItems();

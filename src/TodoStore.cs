@@ -135,7 +135,8 @@ public class TodoStore
     void ScheduleSave()
     {
         _saveTimer?.Dispose();
-        _saveTimer = new System.Threading.Timer(_ => SaveNow(), null, 400, Timeout.Infinite);
+        int delay = Math.Clamp(Config.I.SaveDelayMs, 200, 10000);
+        _saveTimer = new System.Threading.Timer(_ => SaveNow(), null, delay, Timeout.Infinite);
     }
 
     public void SaveNow()
@@ -264,6 +265,8 @@ public class TodoStore
         if (completed == null) return null;
         // successor is built from the ORIGINAL (uncompleted) task text, Simpletask style
         var successor = task.RecurrenceNextRaw(TodoTask.TodayStr);
+        // SimpleTask Slim: completed tasks may drop their priority
+        if (!Config.I.KeepPriorityOnComplete) completed = TodoTask.WithPriority(completed, "");
 
         Apply(list => list.Remove(task));
         try
