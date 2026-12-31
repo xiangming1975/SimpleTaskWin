@@ -57,6 +57,7 @@ public class MainForm : Form
         _headerBar.MinClicked += (_, _) => Hide();          // close button = hide to tray
         _headerBar.SearchClicked += (_, _) => ToggleSearch();
         _headerBar.PinClicked += (_, _) => ToggleTopMost();
+        _headerBar.MenuClicked += (_, _) => ShowAppMenu();
 
         _list = new VScrollPanel(_store) { Dock = DockStyle.Fill };
         _list.TaskActivated = t => EditTask(t);
@@ -256,7 +257,11 @@ public class MainForm : Form
         SaveUiSoon();
     }
 
-    // ---------- tray ----------
+    // ---------- tray + window menu ----------
+
+    ContextMenuStrip _appMenu = null!;
+    ToolStripMenuItem _recentItem = null!;
+    ToolStripMenuItem _clickThroughItem = null!;
 
     void BuildTray()
     {
@@ -266,24 +271,34 @@ public class MainForm : Form
             Text = "SimpleTaskWin",
             Visible = true
         };
-        var menu = new ContextMenuStrip();
+        _appMenu = new ContextMenuStrip();
 
-        var recent = new ToolStripMenuItem("Recent files");
-        RebuildRecent(recent);
-        menu.Items.Add(recent);
-        menu.Items.Add("Open todo.txt…", null, (_, _) => { var p = AskTodoFile(); if (p != null) LoadPath(p); });
-        menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Show / hide", null, (_, _) =>
+        _recentItem = new ToolStripMenuItem("Recent files");
+        RebuildRecent(_recentItem);
+        _appMenu.Items.Add(_recentItem);
+        _appMenu.Items.Add("Open todo.txt…", null, (_, _) => { var p = AskTodoFile(); if (p != null) LoadPath(p); });
+        _appMenu.Items.Add(new ToolStripSeparator());
+        _appMenu.Items.Add("Show / hide", null, (_, _) =>
         {
             if (Visible) Hide(); else ShowFromTray();
         });
-        menu.Items.Add("Click-through  Ctrl+Alt+G", null, (_, _) => ToggleClickThrough());
-        menu.Items.Add("Recenter", null, (_, _) => Recenter());
-        menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Settings…", null, (_, _) => ShowSettings());
-        menu.Items.Add("Exit", null, (_, _) => { _allowClose = true; Close(); });
-        _tray.ContextMenuStrip = menu;
+        _clickThroughItem = new ToolStripMenuItem("Click-through  Ctrl+Alt+G");
+        _clickThroughItem.Click += (_, _) => ToggleClickThrough();
+        _appMenu.Items.Add(_clickThroughItem);
+        _appMenu.Items.Add("Recenter", null, (_, _) => Recenter());
+        _appMenu.Items.Add(new ToolStripSeparator());
+        _appMenu.Items.Add("Settings…", null, (_, _) => ShowSettings());
+        _appMenu.Items.Add("Exit", null, (_, _) => { _allowClose = true; Close(); });
+        _tray.ContextMenuStrip = _appMenu;
         _tray.DoubleClick += (_, _) => ShowFromTray();
+    }
+
+    /// <summary>Open the shared app menu over the window header ☰ button.</summary>
+    void ShowAppMenu()
+    {
+        RebuildRecent(_recentItem);
+        _clickThroughItem.Checked = _clickThrough;
+        _appMenu.Show(_headerBar, new Point(_headerBar._btnMenu.X, _headerBar._btnMenu.Bottom + 4));
     }
 
     void RebuildRecent(ToolStripMenuItem recent)
@@ -567,12 +582,14 @@ public class MainForm : Form
         public string ZoomBadge = "";
         public bool TopMost = true;
         Rectangle _btnClose, _btnMin, _btnPin, _btnSearch;
-        int _hoverBtn; // 0 none, 1 close, 2 min, 3 search, 4 pin
+        internal Rectangle _btnMenu;
+        int _hoverBtn; // 0 none, 1 close, 2 min, 3 search, 4 pin, 5 menu
 
         public event EventHandler? CloseClicked;
         public event EventHandler? MinClicked;
         public event EventHandler? SearchClicked;
         public event EventHandler? PinClicked;
+        public event EventHandler? MenuClicked;
         public event Action<object?, MouseEventArgs>? DragRequested;
 
         public HeaderBar(TodoStore store)
@@ -592,6 +609,7 @@ public class MainForm : Form
                 else if (_btnMin.Contains(e.Location)) MinClicked?.Invoke(this, e);
                 else if (_btnPin.Contains(e.Location)) PinClicked?.Invoke(this, e);
                 else if (_btnSearch.Contains(e.Location)) SearchClicked?.Invoke(this, e);
+                else if (_btnMenu.Contains(e.Location)) MenuClicked?.Invoke(this, e);
             };
         }
 
@@ -601,7 +619,8 @@ public class MainForm : Form
             _hoverBtn = _btnClose.Contains(e.Location) ? 1
                       : _btnMin.Contains(e.Location) ? 2
                       : _btnPin.Contains(e.Location) ? 4
-                      : _btnSearch.Contains(e.Location) ? 3 : 0;
+                      : _btnSearch.Contains(e.Location) ? 3
+                      : _btnMenu.Contains(e.Location) ? 5 : 0;
             Cursor = _hoverBtn == 0 ? Cursors.SizeAll : Cursors.Hand;
             if (prev != _hoverBtn) Invalidate();
         }
@@ -614,6 +633,7 @@ public class MainForm : Form
             _btnMin = new Rectangle(_btnClose.X - d - 4, 5, d, d);
             _btnPin = new Rectangle(_btnMin.X - d - 4, 5, d, d);
             _btnSearch = new Rectangle(_btnPin.X - d - 4, 5, d, d);
+            _btnMenu = new Rectangle(_btnSearch.X - d - 4, 5, d, d);
         }
 
         protected override void OnPaintBackground(PaintEventArgs e)
@@ -687,6 +707,13 @@ public class MainForm : Form
                 using var p = new Pen(Theme.TextAlpha(Theme.TextDim), 1.4f);
                 gc.DrawEllipse(p, 3, 3, 6, 6);
                 gc.DrawLine(p, 9, 9, 12, 12);
+            });
+            DrawButton(g, _btnMenu, _hoverBtn == 5, gc =>
+            {
+                using var p = new Pen(Theme.TextAlpha(Theme.Text), 1.6f);
+                gc.DrawLine(p, 3, 4, 13, 4);
+                gc.DrawLine(p, 3, 8, 13, 8);
+                gc.DrawLine(p, 3, 12, 13, 12);
             });
 
             using var pen = new Pen(Color.FromArgb(30, Theme.TextDim));
