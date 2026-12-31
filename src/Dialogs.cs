@@ -163,7 +163,7 @@ public class SettingsDialog : GlassForm
         Text = "Settings";
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MinimizeBox = MaximizeBox = false;
-        ClientSize = new Size(380, 530);
+        ClientSize = new Size(380, 552);
         StartPosition = FormStartPosition.CenterParent;
         var cfg = Config.I;
 
@@ -171,8 +171,10 @@ public class SettingsDialog : GlassForm
         Label Head(string t) { var l = new Label { Text = t, Location = new Point(14, y), AutoSize = true,
             ForeColor = Theme.TextDim, Font = Theme.UiFont(9f, bold: true) }; y += 24; return l; }
 
-        ComboBox Combo(string[] items, int selected, Action<int> onChange)
+        ComboBox Combo(string label, string[] items, int selected, Action<int> onChange)
         {
+            var lbl = new Label { Text = label, Location = new Point(14, y + 1), AutoSize = true,
+                ForeColor = Theme.Text };
             var c = new ComboBox
             {
                 DropDownStyle = ComboBoxStyle.DropDownList,
@@ -185,6 +187,7 @@ public class SettingsDialog : GlassForm
             c.Items.AddRange(items);
             c.SelectedIndex = selected;
             c.SelectedIndexChanged += (_, _) => onChange(c.SelectedIndex);
+            Controls.Add(lbl);
             Controls.Add(c);
             return c;
         }
@@ -204,9 +207,9 @@ public class SettingsDialog : GlassForm
         }
 
         Controls.Add(Head("Window"));
-        Combo(new[] { "Auto (acrylic)", "Acrylic", "Blur", "None" }, (int)cfg.Effect,
+        Combo("Effect", new[] { "Auto (acrylic)", "Acrylic", "Blur", "None" }, (int)cfg.Effect,
             i => cfg.Effect = (EffectMode)i); y += 30;
-        Combo(new[] { "Follow system", "Dark", "Light" }, (int)cfg.Theme, i => cfg.Theme = (ThemeMode)i); y += 30;
+        Combo("Theme", new[] { "Follow system", "Dark", "Light" }, (int)cfg.Theme, i => cfg.Theme = (ThemeMode)i); y += 30;
 
         // glass opacity slider (GlassTXT style: background and text are independent)
         var lblGlass = new Label { Text = $"Glass {cfg.GlassOpacity}%", Location = new Point(14, y + 3),
@@ -227,16 +230,16 @@ public class SettingsDialog : GlassForm
         { cfg.TextOpacity = slideText.Value; lblText.Text = $"Text {slideText.Value}%"; };
         Controls.Add(lblText); Controls.Add(slideText); y += 30;
 
-        Combo(new[] { "100%", "85%", "70%", "55%" }, cfg.Opacity switch
+        Combo("Whole window", new[] { "100%", "85%", "70%", "55%" }, cfg.Opacity switch
         {
             >= 0.95f => 0, >= 0.8f => 1, >= 0.65f => 2, _ => 3
         }, i => cfg.Opacity = i switch { 0 => 1.0f, 1 => 0.85f, 2 => 0.7f, _ => 0.55f }); y += 30;
-        Combo(new[] { "9", "10", "11", "12" }, cfg.FontPt switch { <= 9.5f => 0, <= 10.5f => 1, <= 11.5f => 2, _ => 3 },
-            i => cfg.FontPt = (i + 9)); y += 8;
+        Combo("Font size", new[] { "9", "10", "11", "12" }, cfg.FontPt switch { <= 9.5f => 0, <= 10.5f => 1, <= 11.5f => 2, _ => 3 },
+            i => cfg.FontPt = (i + 9)); y += 30;
         Check("Always on top", cfg.TopMost, v => cfg.TopMost = v);
 
         Controls.Add(Head("Task list"));
-        Combo(new[] { "File order", "Priority", "Due date", "Due + priority", "Created", "A→Z" }, (int)cfg.Sort,
+        Combo("Sort by", new[] { "File order", "Priority", "Due date", "Due + priority", "Created", "A→Z" }, (int)cfg.Sort,
             i => cfg.Sort = (SortMode)i); y += 30;
         Check("Show completed tasks (from done.txt)", cfg.ShowCompleted, v => cfg.ShowCompleted = v);
         Check("Hide future tasks (t: after today)", !cfg.ShowFuture, v => cfg.ShowFuture = !v);
@@ -250,34 +253,11 @@ public class SettingsDialog : GlassForm
         {
             Text = cfg.TodoPath ?? "(not set)",
             Location = new Point(14, y), AutoSize = false,
-            Size = new Size(340, 34),
+            Size = new Size(340, 30),
             ForeColor = Theme.TextDim,
             Font = Theme.UiFont(8.5f)
         };
-        Controls.Add(lblFile); y += 38;
-        var browse = new Button
-        {
-            Text = "Open another todo.txt…", Location = new Point(14, y), Width = 180,
-            FlatStyle = FlatStyle.Flat, BackColor = Theme.BoxBg, ForeColor = Theme.Text
-        };
-        browse.Click += (_, _) =>
-        {
-            using var dlg = new OpenFileDialog
-            {
-                Title = "Select todo.txt",
-                Filter = "todo.txt|todo.txt|All files|*.*",
-                InitialDirectory = string.IsNullOrEmpty(cfg.LastDir)
-                    ? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
-                    : cfg.LastDir
-            };
-            if (dlg.ShowDialog(this) == DialogResult.OK)
-            {
-                cfg.TodoPath = dlg.FileName;
-                cfg.LastDir = Path.GetDirectoryName(dlg.FileName) ?? "";
-                lblFile.Text = dlg.FileName;
-            }
-        };
-        Controls.Add(browse);
+        Controls.Add(lblFile); y += 34;
 
         var ok = new Button
         {

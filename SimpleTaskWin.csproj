@@ -8,7 +8,7 @@
     <Nullable>enable</Nullable>
     <RootNamespace>SimpleTaskWin</RootNamespace>
     <AssemblyName>SimpleTaskWin</AssemblyName>
-    <Version>1.0.3</Version>
+    <Version>1.0.4</Version>
     <Product>SimpleTaskWin</Product>
     <Description>Floating glass todo.txt widget for Windows, feature-compatible with Simpletask.</Description>
     <!-- Keep only English resources to stay small -->
