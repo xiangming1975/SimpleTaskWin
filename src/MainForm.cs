@@ -34,6 +34,7 @@ public class MainForm : Form
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
         ShowInTaskbar = true;
+        Icon = LoadAppIcon();   // colored icon for titlebar, taskbar and tray
         Font = Theme.UiFont(_cfg.FontPt);
         MinimumSize = new Size(220, 120);
         Size = new Size(_cfg.W, _cfg.H);
@@ -481,6 +482,19 @@ public class MainForm : Form
         base.OnShown(e);
         Native.RoundCorners(Handle);
         ApplyEffect();
+    }
+
+    /// <summary>Load the embedded colored app icon (from icons/SimpleTask-HD-v3-violet).</summary>
+    static Icon LoadAppIcon()
+    {
+        try
+        {
+            var asm = typeof(MainForm).Assembly;
+            using var s = asm.GetManifestResourceStream("SimpleTaskWin.app.ico");
+            if (s != null) return new Icon(s);
+        }
+        catch { }
+        return SystemIcons.Application;
     }
 
     protected override CreateParams CreateParams
