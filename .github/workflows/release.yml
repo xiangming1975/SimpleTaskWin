@@ -1,0 +1,45 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Publish single-file exe
+        run: >
+          dotnet publish SimpleTaskWin.csproj
+          -c Release -r win-x64 --self-contained false
+          /p:PublishSingleFile=true
+          -o publish
+
+      - name: Create release and upload exe
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          if ($tag -notlike 'v*') { $tag = 'v-dev' }
+          $exe = "publish/SimpleTaskWin.exe"
+          if (-not (Test-Path $exe)) { throw "exe not found" }
+          gh release create "$tag" "$exe" `
+            --title "SimpleTaskWin $tag" `
+            --notes "Floating glass todo.txt widget for Windows.
+
+          **Download:** SimpleTaskWin.exe below (single file, ~280 KB).
+          Requires the [.NET Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0/runtime) (8/9/10/11).
+
+          See README for features and shortcuts."
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
