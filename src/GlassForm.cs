@@ -64,6 +64,7 @@ public class RoundedBox : Control
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+        if (!Theme.GlassActive) using (var b = new SolidBrush(Theme.PanelBg)) g.FillRectangle(b, ClientRectangle);
         using var path = Rounded(ClientRectangle, 8);
         using (var b = new SolidBrush(Color.FromArgb(_hover ? 160 : 90, Theme.BoxBg))) g.FillPath(b, path);
         var sz = g.MeasureString(Text, Font, PointF.Empty, Sf);

@@ -29,6 +29,10 @@ public static class Theme
     // Acrylic tint (for ACCENT_POLICY / backdrop blend); alpha follows user glass opacity
     public static Color GlassTint => WithAlpha(Config.I.GlassOpacity);
 
+    /// <summary>False when Effect=None: custom-painted surfaces must fill PanelBg
+    /// instead of staying transparent (alpha=0 composites to black without a backdrop).</summary>
+    public static bool GlassActive = true;
+
     /// <summary>Blend the configured text opacity into a color (for glass-painted text).</summary>
     public static Color TextAlpha(Color baseColor) =>
         Color.FromArgb(baseColor.A * Config.I.TextOpacity / 100, baseColor);

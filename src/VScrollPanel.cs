@@ -315,7 +315,9 @@ public class VScrollPanel : Panel
 
     protected override void OnPaintBackground(PaintEventArgs e)
     {
-        // leave alpha=0 so the acrylic blur shows through
+        // glass on: leave alpha=0 so the acrylic blur shows through;
+        // glass off: normal opaque panel color (alpha=0 would composite black)
+        if (!Theme.GlassActive) e.Graphics.Clear(Theme.PanelBg);
     }
 
     protected override void OnPaint(PaintEventArgs e)

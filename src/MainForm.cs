@@ -158,7 +158,9 @@ public class MainForm : Form
             EffectMode.None => Native.ACCENT_DISABLED,
             _ => Native.ACCENT_ENABLE_ACRYLICBLURBEHIND
         };
+        Theme.GlassActive = mode != Native.ACCENT_DISABLED;
         Native.SetAccent(Handle, mode, Theme.GlassTint);
+        Invalidate(true);   // repaint children with either glass or opaque colors
     }
 
     bool _effectSuspended;
@@ -514,6 +516,18 @@ public class MainForm : Form
         base.WndProc(ref m);
     }
 
+    protected override void OnPaintBackground(PaintEventArgs e)
+    {
+        // glass off: paint the normal opaque background (alpha=0 would composite black)
+        if (!Theme.GlassActive)
+        {
+            e.Graphics.Clear(Theme.PanelBg);
+            return;
+        }
+        // glass on: the 1px padding ring shows BackColor; the rest stays transparent
+        e.Graphics.Clear(Theme.Border);
+    }
+
     protected override void OnShown(EventArgs e)
     {
         base.OnShown(e);
@@ -602,7 +616,11 @@ public class MainForm : Form
             _btnSearch = new Rectangle(_btnPin.X - d - 4, 5, d, d);
         }
 
-        protected override void OnPaintBackground(PaintEventArgs e) { /* keep alpha */ }
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            if (!Theme.GlassActive) e.Graphics.Clear(Theme.PanelBg);
+            /* else keep alpha for the glass */
+        }
 
         protected override void OnPaint(PaintEventArgs e)
         {
