@@ -17,6 +17,8 @@ public static class Theme
 
     // Accents
     public static Color Accent => Dark ? Color.FromArgb(120, 190, 255) : Color.FromArgb(0, 100, 200);
+    // 1px frame ring around the widget (must be opaque: Form.BackColor rejects alpha)
+    public static Color Border => Dark ? Color.FromArgb(255, 72, 76, 90) : Color.FromArgb(255, 202, 208, 220);
     public static Color Overdue => Dark ? Color.FromArgb(255, 110, 110) : Color.FromArgb(200, 40, 40);
     public static Color DueSoon => Dark ? Color.FromArgb(255, 190, 110) : Color.FromArgb(190, 120, 0);
     public static Color Selection => Dark ? Color.FromArgb(70, 70, 80) : Color.FromArgb(215, 225, 240);

@@ -33,7 +33,8 @@ public class MainForm : Form
         Text = "SimpleTaskWin";
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
-        ShowInTaskbar = true;
+        ShowInTaskbar = false;      // tray icon is the home; keep the taskbar clean
+        Padding = new Padding(1);   // 1px frame ring, painted with the border color
         Icon = LoadAppIcon();   // colored icon for titlebar, taskbar and tray
         Font = Theme.UiFont(_cfg.FontPt);
         MinimumSize = new Size(220, 120);
@@ -48,6 +49,7 @@ public class MainForm : Form
         ApplyEffect();
         TopMost = _cfg.TopMost;
         Opacity = _cfg.Opacity;
+        BackColor = Theme.Border;   // visible through the 1px padding ring only
 
         _headerBar = new HeaderBar(_store) { Dock = DockStyle.Top, Height = ScaleH(62), TopMost = _cfg.TopMost };
         _headerBar.DragRequested += HeaderMouseDown;
@@ -157,6 +159,26 @@ public class MainForm : Form
             _ => Native.ACCENT_ENABLE_ACRYLICBLURBEHIND
         };
         Native.SetAccent(Handle, mode, Theme.GlassTint);
+    }
+
+    bool _effectSuspended;
+
+    /// <summary>
+    /// Win10 acrylic recomputes the blur every frame while the window moves,
+    /// which lags dragging. Switch to plain blur for the duration of the drag.
+    /// </summary>
+    void SuspendHeavyEffect()
+    {
+        if (_effectSuspended || _cfg.Effect == EffectMode.Blur || _cfg.Effect == EffectMode.None) return;
+        _effectSuspended = true;
+        Native.SetAccent(Handle, Native.ACCENT_ENABLE_BLURBEHIND, Theme.GlassTint);
+    }
+
+    void ResumeEffect()
+    {
+        if (!_effectSuspended) return;
+        _effectSuspended = false;
+        ApplyEffect();
     }
 
     // ---------- file binding ----------
@@ -485,6 +507,9 @@ public class MainForm : Form
 
     protected override void WndProc(ref Message m)
     {
+        const int WM_ENTERSIZEMOVE = 0x0231, WM_EXITSIZEMOVE = 0x0232;
+        if (m.Msg == WM_ENTERSIZEMOVE) SuspendHeavyEffect();
+        if (m.Msg == WM_EXITSIZEMOVE) ResumeEffect();
         if (DragResizeHelper.Handle(this, ref m)) return;
         base.WndProc(ref m);
     }
