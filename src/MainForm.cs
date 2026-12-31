@@ -683,25 +683,7 @@ public class MainForm : Form
                 using var p = new Pen(Theme.TextAlpha(Theme.Text), 1.5f);
                 gc.DrawLine(p, 4, 8, 11, 8);
             });
-            DrawButton(g, _btnPin, _hoverBtn == 4, gc =>
-            {
-                // pushpin: wide head bar, tapered shoulder, straight needle down
-                // pinned = accent filled, unpinned = gray outline
-                var col = TopMost ? Theme.TextAlpha(Theme.Accent) : Theme.TextAlpha(Theme.TextDim);
-                using var p = new Pen(col, 1.4f);
-                // head: horizontal rounded bar
-                gc.DrawLine(p, 4, 4, 12, 4);
-                // shoulders: taper from head to needle tip
-                gc.DrawLine(p, 5, 4, 8, 8);
-                gc.DrawLine(p, 11, 4, 8, 8);
-                // needle
-                gc.DrawLine(p, 8, 8, 8, 13);
-                if (TopMost)
-                {
-                    using var b = new SolidBrush(col);
-                    gc.FillRectangle(b, 4, 3, 9, 3);   // solid head when pinned
-                }
-            });
+            DrawButton(g, _btnPin, _hoverBtn == 4, gc => DrawPin(gc));
             DrawButton(g, _btnSearch, _hoverBtn == 3, gc =>
             {
                 using var p = new Pen(Theme.TextAlpha(Theme.TextDim), 1.4f);
@@ -718,6 +700,31 @@ public class MainForm : Form
 
             using var pen = new Pen(Color.FromArgb(30, Theme.TextDim));
             g.DrawLine(pen, 8, Height - 1, Width - 8, Height - 1);
+        }
+
+        /// <summary>Pushpin glyph from Segoe MDL2 Assets (E719, the 📌 diagonal pin as a
+        /// monochrome font glyph); falls back to the vector pin when the font is missing.</summary>
+        void DrawPin(Graphics gc)
+        {
+            var col = TopMost ? Theme.TextAlpha(Theme.Accent) : Theme.TextAlpha(Theme.TextDim);
+            Font? f = null;
+            try { f = new Font("Segoe MDL2 Assets", 9f, FontStyle.Regular, GraphicsUnit.Point); } catch { }
+            if (f != null)
+            {
+                using var b = new SolidBrush(col);
+                using var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+                gc.DrawString("\uE719", f, b, new RectangleF(-2, -2, 20, 20), sf);
+                f.Dispose();
+            }
+            else
+            {
+                using var p = new Pen(col, 1.4f);
+                gc.DrawLine(p, 4, 4, 12, 4);
+                gc.DrawLine(p, 5, 4, 8, 8);
+                gc.DrawLine(p, 11, 4, 8, 8);
+                gc.DrawLine(p, 8, 8, 8, 13);
+                if (TopMost) using (var b = new SolidBrush(col)) gc.FillRectangle(b, 4, 3, 9, 3);
+            }
         }
 
         void DrawButton(Graphics g, Rectangle r, bool hover, Action<Graphics> draw)
