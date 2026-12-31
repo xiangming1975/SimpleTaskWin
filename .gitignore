@@ -1,0 +1,17 @@
+# build artifacts
+bin/
+obj/
+publish/
+*.user
+
+# local run artifacts
+todo.txt
+done.txt
+config.json
+
+# visual studio
+.vs/
+
+# OS
+Thumbs.db
+.DS_Store
