@@ -622,20 +622,21 @@ public class MainForm : Form
             });
             DrawButton(g, _btnPin, _hoverBtn == 4, gc =>
             {
-                // pushpin: filled accent head when pinned, gray outline when not
-                var head = new Rectangle(5, 2, 7, 7);
+                // pushpin: wide head bar, tapered shoulder, straight needle down
+                // pinned = accent filled, unpinned = gray outline
+                var col = TopMost ? Theme.TextAlpha(Theme.Accent) : Theme.TextAlpha(Theme.TextDim);
+                using var p = new Pen(col, 1.4f);
+                // head: horizontal rounded bar
+                gc.DrawLine(p, 4, 4, 12, 4);
+                // shoulders: taper from head to needle tip
+                gc.DrawLine(p, 5, 4, 8, 8);
+                gc.DrawLine(p, 11, 4, 8, 8);
+                // needle
+                gc.DrawLine(p, 8, 8, 8, 13);
                 if (TopMost)
                 {
-                    using var b = new SolidBrush(Theme.TextAlpha(Theme.Accent));
-                    gc.FillEllipse(b, head);
-                    using var p = new Pen(Theme.TextAlpha(Theme.Accent), 1.5f);
-                    gc.DrawLine(p, 7, 9, 4, 13);   // needle
-                }
-                else
-                {
-                    using var p = new Pen(Theme.TextAlpha(Theme.TextDim), 1.4f);
-                    gc.DrawEllipse(p, head);
-                    gc.DrawLine(p, 7, 9, 4, 13);
+                    using var b = new SolidBrush(col);
+                    gc.FillRectangle(b, 4, 3, 9, 3);   // solid head when pinned
                 }
             });
             DrawButton(g, _btnSearch, _hoverBtn == 3, gc =>
